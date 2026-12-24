@@ -32,6 +32,25 @@ def retarget(root, cuda, mkl, sdk):
     sources = [e.attrib['Include'] for e in xml.iter()
                if e.tag.endswith("}ClCompile") and 'Include' in e.attrib]
     require(len(sources) == 12 and all((d/s).is_file() for s in sources), "Source list")
+    # The pinned library has retired GetGPUCores. Its only bench use prints
+    # GPU attributes. Omit that one diagnostic and its local variables in a
+    # generated translation unit. Keep the original lines and hashes auditable.
+    source = d / "prm_main.cpp"
+    require(core.sha(source) == "564b7e38dd4a5bf5033700156e60dc59d113ccdc6fb76ebe80e74f019edd0189",
+            "Unexpected prm_main.cpp")
+    lines = source.read_bytes().splitlines(keepends=True)
+    omitted = [54, 57, 61, 62, 63]
+    require(b"GetGPUCores" in lines[56] and all(
+        any(w in lines[i-1] for w in (b"nMultiProc", b"nCores", b"nThrPProc")) for i in omitted),
+        "Unexpected diagnostic call site")
+    for i in omitted:
+        lines[i-1] = b"\n"
+    adapted = d / "prm_main.display.cpp"
+    adapted.write_bytes(b"".join(lines))
+    text = text.replace('Include="prm_main.cpp"', 'Include="prm_main.display.cpp"')
+    sources[sources.index("prm_main.cpp")] = adapted.name
+    R["display_compat"] = dict(original=core.sha(source), compiled=core.sha(adapted),
+                               omitted_lines=omitted, reason="GetGPUCores retired; display only")
     # Retarget the Release|x64 group only, in a generated sibling project.
     text = text.replace(">10.0.17763.0<", ">" + sdk + "<")
     groups = re.compile(r'<(PropertyGroup|ItemDefinitionGroup) Condition="[^"]*Release\|x64[^"]*"[^>]*>.*?</\1>', re.S)
@@ -125,6 +144,7 @@ def save_bundle(base, root, exe):
         z.write(exe, exe.name)
         for s in ["LICENSE", "ReadMe.txt", "src/JMultiSliceLib.h"]:
             z.write(root / s, "upstream/" + s)
+        z.write(root / "test/JMSBench1/prm_main.display.cpp", "compat/prm_main.display.cpp")
         for p in OUT.iterdir():
             if p.is_file():
                 z.write(p, "build/" + p.name)
@@ -134,6 +154,7 @@ def save_bundle(base, root, exe):
                 z.write(p, "notices/" + p.relative_to(base / "notices").as_posix())
         z.writestr("README.txt", "JMSBench1 Release x64, build verification only. Not run.\n"
                    "Requires the NVIDIA cuFFT runtime (see build/dependents.txt), not bundled.\n"
+                   "Example change: omit obsolete GetGPUCores diagnostics. See compat/ and build/bench.json.\n"
                    "Keep separate from Dr. Probe GUI. No sample data included.\n"
                    "Sources: " + core.URL + "\nBuild scripts: https://github.com/QajarClementine/"
                    "DrProbe-Cloud-Build/tree/" + R["ci_commit"] + "\n")
