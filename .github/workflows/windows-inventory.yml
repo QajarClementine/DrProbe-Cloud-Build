@@ -1,0 +1,235 @@
+name: Windows build inventory
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/windows-inventory.yml]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  inventory:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - name: Inspect preinstalled tools and test native x64 compilation
+        shell: python
+        run: |
+          """Inventory one hosted machine. No package downloads or changes to installed tools."""
+          import ctypes
+          import hashlib
+          import json
+          import os
+          import platform
+          import re
+          import shutil
+          import subprocess
+          import tempfile
+          import winreg
+          from pathlib import Path
+
+          env = os.environ
+          pf = Path(env["ProgramFiles"])
+          pf86 = Path(env["ProgramFiles(x86)"])
+          report = {
+              "target": "ju-bar/JMultiSliceLib@079ff30ac9b3c7414e34c1964b4295ca5ad7836c",
+              "run": {k: env.get(k) for k in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA",
+                                             "ImageOS", "ImageVersion", "RUNNER_ARCH")},
+              "os": platform.platform(), "python": platform.python_version(),
+          }
+
+          def run(args, cwd=None):
+              p = subprocess.run(args, cwd=cwd, capture_output=True, timeout=70)
+              out = (p.stdout + p.stderr).decode("utf-8-sig", "replace").strip()
+              if p.returncode:
+                  raise RuntimeError(out[-1600:] or f"exit {p.returncode}")
+              return out
+
+          def registry(key, value, default):
+              try:
+                  with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as h:
+                      return winreg.QueryValueEx(h, value)[0]
+              except OSError:
+                  return default
+
+          def check(root, names):
+              return {n: (root / n).is_file() for n in names}
+
+          def paths(keys):
+              return [Path(env[k].strip('"')) for k in keys if env.get(k)]
+
+          def gib(n):
+              return round(n / (1024 ** 3), 2)
+
+          cpu = registry(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", "unknown")
+          mem = (ctypes.c_uint64 * 8)()  # MEMORYSTATUSEX starts with two DWORDs
+          mem[0] = ctypes.sizeof(mem)
+          if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem)):
+              raise ctypes.WinError()
+          report["hardware"] = {"cpu": cpu.strip(), "logical_processors": os.cpu_count(),
+                                "ram_GiB": gib(mem[1]), "available_GiB": gib(mem[2])}
+          # Each PROCESSOR_RELATIONSHIP record corresponds to one core visible to this VM.
+          size = ctypes.c_ulong(0)
+          logical_info = ctypes.windll.kernel32.GetLogicalProcessorInformationEx
+          logical_info(0, None, ctypes.byref(size))
+          if size.value:
+              buf = ctypes.create_string_buffer(size.value)
+              if logical_info(0, buf, ctypes.byref(size)):
+                  pos = cores = 0
+                  while pos + 8 <= size.value:
+                      length = int.from_bytes(buf[pos+4:pos+8], "little")
+                      if length < 8:
+                          break
+                      cores += 1
+                      pos += length
+                  if pos == size.value:
+                      report["hardware"]["visible_cores"] = cores
+
+          drives = {k: Path(env[k]).drive for k in ("SystemRoot", "GITHUB_WORKSPACE", "RUNNER_TEMP", "TEMP")}
+          report["drive_roles"] = drives
+          report["disk_GiB"] = {}
+          for drive in sorted(set(drives.values())):
+              space = shutil.disk_usage(drive + "/")
+              report["disk_GiB"][drive] = {"total": gib(space.total), "free": gib(space.free)}
+
+          kits = Path(registry(r"SOFTWARE\Microsoft\Windows Kits\Installed Roots", "KitsRoot10", pf86 / "Windows Kits/10"))
+          sdks = {}
+          for inc in sorted((kits / "Include").glob("10.*")):
+              lib = kits / "Lib" / inc.name
+              bins = kits / "bin" / inc.name / "x64"
+              sdks[inc.name] = {**check(inc, ["um/Windows.h", "shared/winapifamily.h", "ucrt/stdio.h"]),
+                                **check(lib, ["um/x64/kernel32.lib", "ucrt/x64/libucrt.lib"]),
+                                **check(bins, ["rc.exe", "mt.exe"])}
+          report["sdks"] = sdks
+
+          finder = pf86 / "Microsoft Visual Studio/Installer/vswhere.exe"
+          vs = []
+          if finder.is_file():
+              items = json.loads(run([finder, "-products", "*", "-version", "[17.0,18.0)",
+                                      "-format", "json", "-utf8", "-all"]))
+              vs = [(Path(x["installationPath"]), x["installationVersion"]) for x in items]
+          report["vswhere"] = finder.is_file()
+          report["vs2022"] = []
+          builder = None
+          for root, version in vs:
+              vc = root / "MSBuild/Microsoft/VC/v170"
+              build = root / "MSBuild/Current/Bin/amd64/MSBuild.exe"
+              props = vc / "Platforms/x64/PlatformToolsets"
+              info = {"edition": root.name, "version": version,
+                      "toolsets": sorted(p.name for p in props.glob("v*") if (p / "Toolset.props").exists()),
+                      "cuda_msbuild": sorted(p.name for p in (vc / "BuildCustomizations").glob("*CUDA*")),
+                      "msbuild_x64": run([build, "-nologo", "-version"]) if build.exists() else None,
+                      "compilers": {}}
+              for tool in sorted((root / "VC/Tools/MSVC").glob("14.*")):
+                  x = tool / "bin/Hostx64/x64"
+                  h = tool / "include/yvals_core.h"
+                  record = {**check(x, ["cl.exe", "link.exe", "lib.exe"]),
+                            **check(tool, ["lib/x64/libcmt.lib", "include/complex"])}
+                  if h.is_file():
+                      record["stl_cuda_checks"] = [s.strip() for s in h.read_text(errors="replace").splitlines()
+                                                   if "__CUDACC_VER_" in s or "CUDA " in s and "expected" in s]
+                  info["compilers"][tool.name] = record
+              if builder is None and build.is_file() and any(v.startswith("14.3") or v.startswith("14.4") for v in info["compilers"]):
+                  builder = build
+              report["vs2022"].append(info)
+
+          report["path_hits"] = {s: bool(shutil.which(s)) for s in
+                                 ("nvcc.exe", "nvidia-smi.exe", "nsys.exe", "ncu.exe", "cufft64_11.dll",
+                                  "mkl_rt.2.dll", "7z.exe", "cmake.exe", "ninja.exe")}
+          cuda_dirs = set(paths([k for k in env if k == "CUDA_PATH" or k.startswith("CUDA_PATH_V")]))
+          cuda_dirs.update((pf / "NVIDIA GPU Computing Toolkit/CUDA").glob("v*"))
+          nvcc = shutil.which("nvcc.exe")
+          if nvcc:
+              cuda_dirs.add(Path(nvcc).parents[1])
+          report["cuda"] = []
+          for c in sorted(cuda_dirs):
+              files = check(c, ["bin/nvcc.exe", "include/cuda.h", "include/cuda_runtime.h", "include/cufft.h",
+                                "lib/x64/cudart_static.lib", "lib/x64/cufft.lib", "bin/cufft64_11.dll"])
+              header = (c / "include/cuda.h").read_text(errors="replace") if files["include/cuda.h"] else ""
+              match = re.search(r"(?m)^\s*#define\s+CUDA_VERSION\s+(\d+)", header)
+              report["cuda"].append({"folder": c.name, "CUDA_VERSION": match[1] if match else None, **files})
+
+          keys = ["MKLROOT", "MKL_ROOT25", "MKL_ROOT", "ONEAPI_ROOT", "CUDA_PATH", "CUDA_PATH_V12_6", "CUDA_PATH_V10_2"]
+          report["env_set"] = {k: bool(env.get(k)) for k in keys}
+          bases = [p / "Intel/oneAPI" for p in [pf, pf86]] + paths(["ONEAPI_ROOT"])
+          mkls = set(paths(["MKLROOT", "MKL_ROOT25", "MKL_ROOT"]))
+          for base in bases:
+              mkls.update(p for p in (base / "mkl").glob("*") if p.is_dir())
+          legacy = pf86 / "IntelSWTools/compilers_and_libraries/windows/mkl"
+          report["old_intel_mkl_h"] = (legacy / "include/mkl.h").is_file()
+          if legacy.exists():
+              mkls.add(legacy)
+          libs = ["mkl_intel_lp64.lib", "mkl_sequential.lib", "mkl_core.lib"]
+          report["mkl"] = [{"folder": p.name, "headers": check(p, ["include/mkl.h", "include/mkl_dfti.h"]),
+                            "lib": check(p / "lib", libs), "lib_intel64": check(p / "lib/intel64", libs)}
+                           for p in sorted(mkls)]
+          report["mkl_include_search"] = any((Path(p) / "mkl.h").is_file() for p in env.get("INCLUDE","").split(";") if p)
+          report["lib_search"] = {s: any((Path(p) / s).is_file() for p in env.get("LIB","").split(";") if p)
+                                  for s in libs + ["cufft.lib", "cudart_static.lib"]}
+
+          # Test the native C++ toolchain independently of the simulation and its external libraries.
+          project = r'''<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+            <ItemGroup Label="ProjectConfigurations">
+              <ProjectConfiguration Include="Release|x64">
+                <Configuration>Release</Configuration><Platform>x64</Platform>
+              </ProjectConfiguration>
+            </ItemGroup>
+            <PropertyGroup Label="Globals"><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion></PropertyGroup>
+            <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+            <PropertyGroup Label="Configuration">
+              <ConfigurationType>Application</ConfigurationType><PlatformToolset>v143</PlatformToolset>
+              <UseDebugLibraries>false</UseDebugLibraries><WholeProgramOptimization>true</WholeProgramOptimization>
+            </PropertyGroup>
+            <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+            <ItemDefinitionGroup>
+              <ClCompile><RuntimeLibrary>MultiThreaded</RuntimeLibrary><LanguageStandard>stdcpp17</LanguageStandard></ClCompile>
+              <Link><SubSystem>Console</SubSystem></Link>
+            </ItemDefinitionGroup>
+            <ItemGroup><ClCompile Include="probe.cpp" /></ItemGroup>
+            <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+            <Target Name="Versions" AfterTargets="Build">
+              <Message Importance="high" Text="Selected MSVC=$(VCToolsVersion) SDK=$(WindowsTargetPlatformVersion)" />
+            </Target>
+          </Project>'''
+          source = r'''#include <windows.h>
+          #include <complex>
+          #include <cstdio>
+          #if !defined(_M_X64) || !defined(_MT) || defined(_DLL) || _MSVC_LANG != 201703L
+          #error Require x64, static CRT and C++17
+          #endif
+          int main() {
+              SYSTEM_INFO info{};
+              GetSystemInfo(&info);
+              std::printf("MSC_FULL_VER=%d C++17 x64 MT CPUs=%lu\n", _MSC_FULL_VER, info.dwNumberOfProcessors);
+              return std::norm(std::complex<float>(3,4)) == 25.0f ? 0 : 1;
+          }
+          '''
+          smoke = report["native_probe"] = {"ok": False}
+          try:
+              if not builder:
+                  raise RuntimeError("No matching x64 MSBuild and v143 installation")
+              with tempfile.TemporaryDirectory(dir=env["RUNNER_TEMP"]) as tmp:
+                  work = Path(tmp)
+                  (work / "probe.vcxproj").write_text(project, encoding="utf-8")
+                  (work / "probe.cpp").write_text(source, encoding="utf-8")
+                  log = run([builder, "probe.vcxproj", "/nologo", "/v:minimal", "/p:Configuration=Release",
+                             "/p:Platform=x64", "/p:PreferredToolArchitecture=x64", "/nr:false"], work)
+                  smoke["selected"] = [s.strip() for s in log.splitlines() if "Selected MSVC=" in s]
+                  smoke["result"] = run([next(work.rglob("probe.exe"))], work)
+                  smoke["ok"] = True
+          except Exception as ex:
+              smoke["error"] = str(ex) or type(ex).__name__
+
+          data = (json.dumps(report, indent=2) + "\n").encode()
+          Path("windows-inventory.json").write_bytes(data)
+          print(data.decode())
+          print("Inventory SHA256", hashlib.sha256(data).hexdigest())
+
+      - name: Upload environment report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-inventory
+          path: windows-inventory.json
+          if-no-files-found: error
+          retention-days: 1
