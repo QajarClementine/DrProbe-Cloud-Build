@@ -1,0 +1,89 @@
+name: Portable JMSBench1 CPU smoke test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/portable-cpu.yml
+      - ci/portable_cpu.py
+      - ci/mini/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bundle cuFFT and run the CPU example in isolation
+        shell: cmd
+        env:
+          PROBE_RUNNER: ${{ runner.environment }}
+        run: python -u ci\portable_cpu.py
+      - name: Upload CPU smoke test and build logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cpu-evidence
+          path: cpu-evidence/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 01
+        if: ${{ always() && hashFiles('cpu-transfer/part-01') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cpu-part-01
+          path: cpu-transfer/part-01
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 02
+        if: ${{ always() && hashFiles('cpu-transfer/part-02') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cpu-part-02
+          path: cpu-transfer/part-02
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 03
+        if: ${{ always() && hashFiles('cpu-transfer/part-03') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cpu-part-03
+          path: cpu-transfer/part-03
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 04
+        if: ${{ always() && hashFiles('cpu-transfer/part-04') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cpu-part-04
+          path: cpu-transfer/part-04
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 05
+        if: ${{ always() && hashFiles('cpu-transfer/part-05') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cpu-part-05
+          path: cpu-transfer/part-05
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 06
+        if: ${{ always() && hashFiles('cpu-transfer/part-06') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cpu-part-06
+          path: cpu-transfer/part-06
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error

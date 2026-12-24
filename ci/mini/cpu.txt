@@ -1,0 +1,44 @@
+set_gpu_id
+-1
+set_cpu_num
+1
+set_sample_input_form
+1
+set_structure_file_format
+1
+set_structure_file_name
+'mini.cel'
+set_structure_slices_equidistant
+2
+set_slc_grid_samples
+256 256
+set_slc_mod_thermal
+0
+set_slc_mod_absorb
+0
+set_slc_save
+0
+set_sample_thickness_max
+2
+set_sample_thickness_step
+0
+set_sample_tilt
+0 0
+set_probe_ekv
+300.0
+set_probe_convergence
+18.0 0.0 0.0 0.0
+set_scan_beam_pos
+0 0
+set_scan_frame_size
+0.3905 0.292875
+set_scan_sampling
+8 6
+set_scan_frame_rot
+0
+set_num_repeat
+1
+set_det_annular
+90 370 0.0 0.0 HAADF
+set_output_file
+'mini'
