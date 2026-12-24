@@ -1,0 +1,88 @@
+name: Upstream JMultiSliceLib Release x64
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/build-core.yml
+      - ci/build_core.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the original vcxproj and verify inputs and output
+        shell: cmd
+        env:
+          PROBE_RUNNER: ${{ runner.environment }}
+        run: python -u ci\build_core.py
+      - name: Upload build report and MSBuild log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-evidence
+          path: core-evidence/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 01
+        if: ${{ always() && hashFiles('core-transfer/part-01') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-part-01
+          path: core-transfer/part-01
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 02
+        if: ${{ always() && hashFiles('core-transfer/part-02') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-part-02
+          path: core-transfer/part-02
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 03
+        if: ${{ always() && hashFiles('core-transfer/part-03') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-part-03
+          path: core-transfer/part-03
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 04
+        if: ${{ always() && hashFiles('core-transfer/part-04') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-part-04
+          path: core-transfer/part-04
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 05
+        if: ${{ always() && hashFiles('core-transfer/part-05') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-part-05
+          path: core-transfer/part-05
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Transfer sealed part 06
+        if: ${{ always() && hashFiles('core-transfer/part-06') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-part-06
+          path: core-transfer/part-06
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
