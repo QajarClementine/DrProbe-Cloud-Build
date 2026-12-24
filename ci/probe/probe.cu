@@ -2,7 +2,12 @@
 #include <cuda_runtime.h>
 #include <cooperative_groups.h>
 #include <cufft.h>
-#include <cstdio>
+#include <type_traits>
+
+#if !defined(_MSVC_LANG) || _MSVC_LANG < 201703L
+#error The host preprocessor must use C++17 or newer.
+#endif
+static_assert(std::is_trivially_copyable_v<cufftComplex>, "Expected plain complex elements");
 
 #if !defined(_MSC_VER) || !defined(_M_X64)
 #error This check requires MSVC x64.

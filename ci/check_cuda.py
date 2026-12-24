@@ -46,8 +46,11 @@ def compile_cubin():
 
 
 def compile_direct(cuda):
-    capture(["nvcc", "-std=c++17", "-arch=sm_89", "-Xcompiler=/MT", "--cudart=static",
-             "probe.cu", "-o", "direct.exe", "-L", cuda / "lib/x64", "-lcufft"])
+    log = capture(["nvcc", "-std=c++17", "-arch=sm_89", "-Xcompiler=/MT", "--cudart=static",
+                   "probe.cu", "-o", "direct.exe", "-L", cuda / "lib/x64", "-lcufft"])
+    if log:
+        print(log[:1500])
+    require("D9002" not in log, "Ignored compiler option in direct NVCC build")
     return inspect_exe(Path("direct.exe"))
 
 
@@ -61,6 +64,7 @@ def compile_project(vs, cuda):
             if any(s in line.lower() for s in ("nvcc.exe", "v143 ", "warning", "error", "probe.exe")):
                 print(line.strip()[:1800])
         require("sm_89" in log and "nvcc.exe" in log.lower(), "missing MSBuild NVCC trace")
+        require("--std=c++17" in log and "D9002" not in log, "Check NVCC language option")
         require("allow-unsupported-compiler" not in log, "unexpected compiler override")
         return inspect_exe(Path("out/msbuild-probe.exe"))
 
