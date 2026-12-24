@@ -1,0 +1,37 @@
+name: CUDA 12.6 Windows compile check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/cuda-check.yml
+      - ci/check_cuda.py
+      - ci/cuda126.py
+      - ci/cuda126.lock.json
+      - ci/probe/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify packages and compile for sm_89 with NVCC and MSBuild
+        shell: cmd
+        env:
+          PROBE_RUNNER: ${{ runner.environment }}
+        run: python -u ci\check_cuda.py
+      - name: Upload evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cuda-check
+          path: cuda-check.json
+          retention-days: 1
+          if-no-files-found: error

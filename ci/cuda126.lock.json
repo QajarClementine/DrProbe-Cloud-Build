@@ -1,0 +1,38 @@
+{
+  "release": "12.6.3",
+  "packages": {
+    "cuda_nvcc": {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/windows-x86_64/cuda_nvcc-windows-x86_64-12.6.85-archive.zip",
+      "bytes": 79950764,
+      "sha256": "3fb9f76b87c37d02f947354be89b718ad5f2c76b6ab47995265bfa3a068a5e14"
+    },
+    "cuda_cudart": {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-12.6.77-archive.zip",
+      "bytes": 2512007,
+      "sha256": "7a313bc0c93b1a50bb03aa9783a199ae70c3b66e2d8084da65e8254a8577b925"
+    },
+    "cuda_cccl": {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cccl/windows-x86_64/cuda_cccl-windows-x86_64-12.6.77-archive.zip",
+      "bytes": 2929962,
+      "sha256": "469b783b6731964170b3d27ae214e97e2a63ec93c57ace3ed4052e6d01261f2e"
+    },
+    "visual_studio_integration": {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/visual_studio_integration/windows-x86_64/visual_studio_integration-windows-x86_64-12.6.77-archive.zip",
+      "bytes": 533182,
+      "sha256": "79345a5f54a2dcd72b8324586a22a3545d948567fa3fd144038a6261866818a3"
+    },
+    "libcufft-dev": {
+      "url": "https://conda.anaconda.org/nvidia/label/cuda-12.6.3/win-64/libcufft-dev-11.3.0.4-0.conda",
+      "bytes": 27777,
+      "sha256": "f67b0e9a929caf90ad75c79d9c216e3a4c02456a43ed8237523c8259c69da7ff"
+    }
+  },
+  "cufft_files": {
+    "Library/include/cudalibxt.h": "a1680320630e760cb28223be86f720178b1b9777f1d53638665ab1eebb274591",
+    "Library/include/cufft.h": "e9ff27351ba340b2fd99e06b9dfe4fae7ee0a8ab67516e694f95d4ebbc50abae",
+    "Library/include/cufftXt.h": "420eb4ceca7e603c4a483b681d70859518e7e2a869faf09c696312bdc31cdaa7",
+    "Library/include/cufftw.h": "64afcc68790a4e46a5b2556ead6502f66ca23ad45ea88ee5b36865b4cf4d335a",
+    "Library/lib/cufft.lib": "5162e64f33318df3e6d3ee4a98262745613ba884ecacb6a9bc2e34ca17a1782b",
+    "Library/lib/cufftw.lib": "9df7d590730748bda4a87d8bc9475851bf8028f50fbe7a6be1b2866aa41e5d49"
+  }
+}
