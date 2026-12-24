@@ -1,0 +1,34 @@
+name: oneMKL CPU static link and FFT check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/mkl-check.yml
+      - ci/check_mkl.py
+      - ci/mkl2025.lock.json
+      - ci/mkl/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify static linkage and compare oneMKL FFTs with a direct DFT
+        shell: cmd
+        run: python -u ci\check_mkl.py
+      - name: Upload only metrics and synthetic test data
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mkl-check
+          path: mkl-report/
+          retention-days: 1
+          if-no-files-found: error

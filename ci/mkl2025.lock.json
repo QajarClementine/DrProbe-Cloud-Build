@@ -1,0 +1,20 @@
+{
+  "version": "2025.3.1",
+  "packages": {
+    "mkl-static": {
+      "url": "https://files.pythonhosted.org/packages/a5/ef/c3e52ba7804d6ecedbeb2768cbcc400836cebed0c8a0bb7507140f674f41/mkl_static-2025.3.1-py2.py3-none-win_amd64.whl",
+      "bytes": 207671560,
+      "sha256": "a7cdff76a03c9ca82954f24b570e8ce4e06f0a133c56e881e9256482b5241533"
+    },
+    "mkl-include": {
+      "url": "https://files.pythonhosted.org/packages/54/8f/3a292e04ee57f31fea21d9c882a50a7385f46037effd91f25a2aea647a56/mkl_include-2025.3.1-py2.py3-none-win_amd64.whl",
+      "bytes": 1271154,
+      "sha256": "8d7c785da74418d6bfb20f8d5b08ddfc661b86ab78ee4cdad64a617542aa1cf2"
+    },
+    "onemkl-license": {
+      "url": "https://files.pythonhosted.org/packages/1b/7f/732bd62f4ce4ddcbf97003efa856fcafc99c29e6b05deb0c1bb9cb85bdc4/onemkl_license-2025.3.1-py2.py3-none-win_amd64.whl",
+      "bytes": 58959,
+      "sha256": "9fa45b274f05a61797f9ec3166b136124250ec7c9c91dedb87f3a926bfed9a54"
+    }
+  }
+}
