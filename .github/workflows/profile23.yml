@@ -1,0 +1,35 @@
+name: Windows CUPTI observer for original JMS
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/profile23.yml
+      - ci/build23.py
+      - ci/activity23.cpp
+      - ci/recipient23.pem
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build original core and test harness with GPU activity recording
+        shell: cmd
+        env:
+          PROBE_RUNNER: ${{ runner.environment }}
+        run: python -u ci\build23.py
+      - name: Preserve the CPU smoke test, build logs and sealed observer
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile23
+          path: profile23/
+          retention-days: 1
+          if-no-files-found: error
