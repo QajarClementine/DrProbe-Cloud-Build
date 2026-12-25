@@ -1,0 +1,36 @@
+name: Standalone CUDA multiplication block sweep
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/mul26.yml
+      - ci/build26.py
+      - ci/mul26.cu
+      - ci/extract26.py
+      - ci/recipient26.pem
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build isolated multiply tests and run host-only checks
+        shell: cmd
+        env:
+          PROBE_RUNNER: ${{ runner.environment }}
+        run: python -u ci\build26.py
+      - name: Preserve build evidence and sealed test programs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mul26
+          path: mul26/
+          retention-days: 1
+          if-no-files-found: error
