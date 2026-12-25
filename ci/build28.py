@@ -23,7 +23,7 @@ def compile28(cuda,tree,base,changes):
             print('};',file=h)
     changes['src/ir28.h']=p.core.sha(tree/'src/ir28.h')
 def runtime28(base,folder):
-    import ctypes as ct
+    import sys
     R['jit_packages']={};R['jit_dlls']={}
     for name,size,digest,api in [
         ('cuda_nvrtc',188661594,'b1221a95a3758561bc73c56905743730f7459cbaff54a4870aa899fa3489219e','nvrtcVersion'),
@@ -42,12 +42,15 @@ def runtime28(base,folder):
                 if 'license' in Path(s).name.lower() and not s.endswith('/'):
                     (folder/'notices/NVIDIA'/(name+'_'+Path(s).name)).write_bytes(z.read(s))
         lib,=[folder/Path(s).name for s in dlls if 'builtin' not in s.lower()]
-        a=ct.c_int(); b=ct.c_int()
-        probe=ct.WinDLL(str(lib)); rc=getattr(probe,api)(ct.byref(a),ct.byref(b))
-        print(api,rc,a.value,b.value)
-        require(rc==0 and (a.value,b.value)==(12,6),api)
-        meta['version_test']=[a.value,b.value]
-        del probe
+        # Exit the probe process before deleting the staging tree on Windows.
+        probe="""import sys,ctypes as ct
+a=ct.c_int(); b=ct.c_int()
+lib=ct.WinDLL(sys.argv[1])
+rc=getattr(lib,sys.argv[2])(ct.byref(a),ct.byref(b))
+print(sys.argv[2],rc,a.value,b.value)
+sys.exit(int(rc!=0 or (a.value,b.value)!=(12,6)))"""
+        subprocess.run([sys.executable,'-I','-c',probe,str(lib),api],check=True,timeout=60)
+        meta['version_test']=[12,6]
     require(len(R['jit_dlls'])==3,'jit runtime count')
 
 def main():
