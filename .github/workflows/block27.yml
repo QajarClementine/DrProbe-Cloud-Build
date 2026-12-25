@@ -1,0 +1,35 @@
+name: Integrated B24 block comparison and sparse-scan CPU verification
+on:
+  push:
+    branches: [bench27-integrated]
+    paths:
+      - .github/workflows/block27.yml
+      - ci/build27.py
+      - ci/block27.py
+      - ci/recipient27.pem
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build selectable B24 geometry and verify two CPU scans
+        shell: cmd
+        env:
+          PROBE_RUNNER: ${{ runner.environment }}
+        run: python -u ci\build27.py
+      - name: Preserve CPU checks, logs and sealed binaries
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: block27
+          path: block27/
+          retention-days: 1
+          if-no-files-found: error
