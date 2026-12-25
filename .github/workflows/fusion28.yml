@@ -1,0 +1,79 @@
+name: FFT callbacks on B24 and CPU smoke checks
+on:
+  push:
+    branches: [bench28-lto]
+    paths:
+      - .github/workflows/fusion28.yml
+      - ci/build28.py
+      - ci/fusion28.py
+      - ci/cb28.cu
+      - ci/host28.h
+      - ci/recipient28.pem
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build LTO callbacks, check DLLs and verify two CPU scans
+        shell: cmd
+        env:
+          PROBE_RUNNER: ${{ runner.environment }}
+        run: python -u ci\build28.py
+      - name: Preserve CPU checks, logs and sealed binaries
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fusion28
+          path: fusion28/
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seal28-0
+          path: seal0.part
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seal28-1
+          path: seal1.part
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seal28-2
+          path: seal2.part
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seal28-3
+          path: seal3.part
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seal28-4
+          path: seal4.part
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seal28-5
+          path: seal5.part
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
